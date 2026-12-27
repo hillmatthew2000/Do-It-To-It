@@ -2,16 +2,19 @@ package io.github.hillmatthew2000.do_it_to_it.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.hillmatthew2000.do_it_to_it.MutableClock;
 import io.github.hillmatthew2000.do_it_to_it.TestClockConfig;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,6 +33,9 @@ class TaskServiceTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TestEntityManager entityManager;
 
     @BeforeEach
     void resetClock() {
@@ -184,6 +190,69 @@ class TaskServiceTest {
         assertThat(service.find(done.getId())).isEmpty();
         assertThat(service.get(open.getId()).getDescription()).isEqualTo("Still open");
         assertThat(service.deleteCompleted()).isZero();
+    }
+
+    @Test
+    void importAddsTasksInOrderWithFreshIdsAndVersions() {
+        Instant created = Instant.parse("2025-12-01T08:30:00Z");
+        Instant updated = Instant.parse("2025-12-02T10:15:30.5Z");
+        Task existing = service.create(TaskDetails.of("Already here"));
+
+        int imported = service.importAll(List.of(
+                new ImportedTask(
+                        new TaskDetails("Pay rent", TaskStatus.IN_PROGRESS, TaskPriority.HIGH, TODAY),
+                        created,
+                        updated),
+                new ImportedTask(TaskDetails.of("Only created"), created, null),
+                new ImportedTask(
+                        new TaskDetails("No dates", TaskStatus.COMPLETED, TaskPriority.LOW, null), null, null)));
+
+        assertThat(imported).isEqualTo(3);
+        entityManager.clear();
+        List<Task> tasks = service.list(null, null, TaskSort.OLDEST).stream()
+                .filter(task -> !task.getId().equals(existing.getId()))
+                .toList();
+        assertThat(tasks)
+                .extracting(Task::details, Task::getCreatedAt, Task::getUpdatedAt, Task::getVersion)
+                .containsExactly(
+                        tuple(
+                                new TaskDetails("Pay rent", TaskStatus.IN_PROGRESS, TaskPriority.HIGH, TODAY),
+                                created,
+                                updated,
+                                0L),
+                        tuple(TaskDetails.of("Only created"), created, created, 0L),
+                        tuple(
+                                new TaskDetails("No dates", TaskStatus.COMPLETED, TaskPriority.LOW, null),
+                                TestClockConfig.START,
+                                TestClockConfig.START,
+                                0L));
+        assertThat(tasks).extracting(Task::getId).isSorted().allMatch(id -> id > existing.getId());
+
+        // Imported tasks take part in optimistic locking like any other.
+        Task first = tasks.getFirst();
+        assertThat(service.update(first.getId(), TaskChanges.status(TaskStatus.COMPLETED), ExpectedVersion.of(0))
+                        .getVersion())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void importStoresTimestampsExactlyAsCreateDoes() {
+        // More precision than the column holds, so both ways of saving must round it the same way.
+        Instant precise = Instant.parse("2026-03-02T23:59:59.123456789Z");
+        clock.set(precise);
+        service.create(TaskDetails.of("Created"));
+        service.importAll(List.of(new ImportedTask(TaskDetails.of("Imported"), precise, precise)));
+
+        List<List<Object>> stored = jdbc.query(
+                "select created_at, updated_at from task order by id",
+                (row, i) -> List.of(row.getObject(1), row.getObject(2)));
+        assertThat(stored).hasSize(2);
+        assertThat(stored.get(1)).isEqualTo(stored.get(0));
+
+        entityManager.clear();
+        List<Task> readBack = service.listAll();
+        assertThat(readBack.get(1).getCreatedAt()).isEqualTo(readBack.get(0).getCreatedAt());
+        assertThat(readBack.get(1).getUpdatedAt()).isEqualTo(readBack.get(0).getUpdatedAt());
     }
 
     @Test

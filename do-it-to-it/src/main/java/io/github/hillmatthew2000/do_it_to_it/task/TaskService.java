@@ -71,7 +71,7 @@ public class TaskService {
                     return new Task(task.details(), createdAt, updatedAt);
                 })
                 .toList();
-        return repository.saveAll(created).size();
+        return repository.insertAll(created);
     }
 
     /** Replaces every editable field of the task. */
