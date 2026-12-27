@@ -1,6 +1,7 @@
 @echo off
 rem Runs the packaged Do-It-To-It jar. Used by run.bat and console.bat; any arguments are passed on
 rem to the application (for example --spring, --server.port=9090 or --todo.data-dir=D:\tasks).
+rem JVM options can be passed in DO_IT_TO_IT_JVM_OPTS; console.bat uses it to start faster.
 setlocal
 
 set "APP_DIR=%~dp0"
@@ -31,5 +32,5 @@ if not defined JAR (
     exit /b 1
 )
 
-"%JAVA_CMD%" -jar "%JAR%" %*
+"%JAVA_CMD%" %DO_IT_TO_IT_JVM_OPTS% -jar "%JAR%" %*
 exit /b %ERRORLEVEL%

@@ -75,6 +75,10 @@ double-clicking. They use `JAVA_HOME` if it is set, or else the `java` on the `P
 any extra arguments to the app (for example `run.bat --server.port=9090`). `--web` is accepted
 as an alias for `--spring`.
 
+`console.bat` also starts Java with `-XX:TieredStopAtLevel=1`, which compiles with the quick C1
+compiler only. That suits a short-lived console and makes it start about a quarter faster. On other
+platforms you can do the same with `java -XX:TieredStopAtLevel=1 -jar target/do-it-to-it-0.0.1-SNAPSHOT.jar`.
+
 When the web app is ready it logs its address and the folder where tasks are kept:
 
 ```text
