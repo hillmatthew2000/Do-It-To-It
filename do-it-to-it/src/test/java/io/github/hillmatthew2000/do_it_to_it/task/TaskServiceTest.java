@@ -175,6 +175,18 @@ class TaskServiceTest {
     }
 
     @Test
+    void deletedCompletedTasksCannotBeFoundAfterwards() {
+        Task done = service.create(TaskDetails.of("Done"));
+        service.complete(done.getId(), ExpectedVersion.ANY);
+        Task open = service.create(TaskDetails.of("Still open"));
+
+        assertThat(service.deleteCompleted()).isEqualTo(1);
+        assertThat(service.find(done.getId())).isEmpty();
+        assertThat(service.get(open.getId()).getDescription()).isEqualTo("Still open");
+        assertThat(service.deleteCompleted()).isZero();
+    }
+
+    @Test
     void listFiltersByStatusAndCaseInsensitiveText() {
         service.create(TaskDetails.of("Call the BANK"));
         service.create(new TaskDetails("Bank statement", TaskStatus.COMPLETED, null, null));

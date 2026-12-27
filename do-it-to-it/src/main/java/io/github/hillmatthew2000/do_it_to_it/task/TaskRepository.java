@@ -3,6 +3,7 @@ package io.github.hillmatthew2000.do_it_to_it.task;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,5 +28,12 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     long countByDueDateBeforeAndStatusNot(LocalDate date, TaskStatus status);
 
-    List<Task> findByStatus(TaskStatus status);
+    /**
+     * Deletes every task with the given status in a single statement, without loading the tasks first.
+     *
+     * @return how many tasks were deleted
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Task t where t.status = :status")
+    int deleteAllWithStatus(@Param("status") TaskStatus status);
 }

@@ -105,9 +105,7 @@ public class TaskService {
 
     /** Deletes every completed task and returns how many were removed. */
     public int deleteCompleted() {
-        List<Task> completed = repository.findByStatus(TaskStatus.COMPLETED);
-        repository.deleteAll(completed);
-        return completed.size();
+        return repository.deleteAllWithStatus(TaskStatus.COMPLETED);
     }
 
     @Transactional(readOnly = true)
