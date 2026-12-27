@@ -307,6 +307,18 @@ cd do-it-to-it
   `V2__add_column.sql`). Do not edit a migration that has already shipped, because Hibernate
   validates the entities against the migrated schema at startup.
 - GitHub Actions runs `./mvnw verify` on every push to `main` and on every pull request.
+- `bench/ApiBench.java` times the packaged app end to end: startup, the main API calls, export,
+  import and clear-completed, against a throwaway database of generated tasks. Your real data is
+  never touched. Build the jar first, then run it from `do-it-to-it/`:
+
+  ```bash
+  ./mvnw -DskipTests package
+  java bench/ApiBench.java --tasks 5000 --iterations 30
+  java bench/ApiBench.java --startups 5 --console-startups 5
+  ```
+
+  The `db conns` column counts database connections taken from the pool per request, which does
+  not vary from run to run the way timings do.
 
 ## Troubleshooting
 
