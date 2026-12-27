@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Use cases for managing tasks. Shared by the REST API and the console. */
@@ -140,7 +141,11 @@ public class TaskService {
         return task;
     }
 
-    /** The current date in the application's clock zone, used to decide whether tasks are overdue. */
+    /**
+     * The current date in the application's clock zone, used to decide whether tasks are overdue. It
+     * reads only the clock, so it joins a caller's transaction but never starts one of its own.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
     public LocalDate today() {
         return LocalDate.now(clock);
     }

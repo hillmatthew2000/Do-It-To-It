@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -56,7 +57,11 @@ public class TaskController {
                     @RequestParam(required = false)
                     String q,
             @Parameter(description = "Result order") @RequestParam(defaultValue = "OLDEST") TaskSort sort) {
-        return tasks.list(status, q, sort).stream().map(this::toResponse).toList();
+        // One date for the whole response, so that every task's overdue flag is judged the same way.
+        LocalDate today = tasks.today();
+        return tasks.list(status, q, sort).stream()
+                .map(task -> TaskResponse.from(task, today))
+                .toList();
     }
 
     @GetMapping("/{id}")

@@ -1,5 +1,6 @@
 package io.github.hillmatthew2000.do_it_to_it.web;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
@@ -8,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -75,6 +77,24 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$[0].dueDate").value("2026-03-01"))
                 .andExpect(jsonPath("$[0].overdue").value(true))
                 .andExpect(jsonPath("$[0].createdAt").value("2026-03-02T09:00:00Z"));
+    }
+
+    @Test
+    void listJudgesEveryTaskAgainstOneDate() throws Exception {
+        var overdue = TaskFixtures.task(
+                1, new TaskDetails("Overdue", TaskStatus.PENDING, TaskPriority.LOW, TODAY.minusDays(1)), NOW);
+        var dueToday =
+                TaskFixtures.task(2, new TaskDetails("Due today", TaskStatus.PENDING, TaskPriority.LOW, TODAY), NOW);
+        var done = TaskFixtures.task(
+                3, new TaskDetails("Done late", TaskStatus.COMPLETED, TaskPriority.LOW, TODAY.minusDays(5)), NOW);
+        given(service.list(null, null, TaskSort.OLDEST)).willReturn(List.of(overdue, dueToday, done));
+
+        mvc.perform(get("/api/todos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].overdue").value(contains(true, false, false)));
+
+        // Asked once per response rather than once per task.
+        verify(service, times(1)).today();
     }
 
     @Test
