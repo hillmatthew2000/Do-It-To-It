@@ -31,7 +31,7 @@ import java.util.zip.GZIPInputStream;
  *   ./mvnw -DskipTests package
  *   java bench/ApiBench.java [--jar target/do-it-to-it-0.0.1-SNAPSHOT.jar] [--port 18631]
  *        [--tasks 5000] [--iterations 30] [--startups 0] [--console-startups 0] [--jvm-arg -Xmx256m]...
- *        [--app-arg --server.compression.enabled=true]... [--jfr recording.jfr]
+ *        [--app-arg --server.compression.enabled=true]... [--only "list"] [--jfr recording.jfr]
  * </pre>
  *
  * {@code --startups n} and {@code --console-startups n} only measure how long the web app takes to
@@ -48,6 +48,7 @@ public class ApiBench {
     private static final List<String> jvmArgs = new ArrayList<>();
     private static final List<String> appArgs = new ArrayList<>();
     private static Path jfr;
+    private static String only = "";
 
     private static final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
@@ -66,6 +67,7 @@ public class ApiBench {
                 case "--jvm-arg" -> jvmArgs.add(args[++i]);
                 case "--app-arg" -> appArgs.add(args[++i]);
                 case "--jfr" -> jfr = Path.of(args[++i]).toAbsolutePath();
+                case "--only" -> only = args[++i];
                 default -> throw new IllegalArgumentException("Unknown option " + args[i]);
             }
         }
@@ -145,6 +147,9 @@ public class ApiBench {
                 "gzip ms",
                 "db conns");
         for (Scenario scenario : scenarios) {
+            if (!scenario.name().contains(only)) {
+                continue;
+            }
             for (int i = 0; i < Math.max(5, iterations / 3); i++) {
                 send(get(scenario.path(), false), 200); // warm up
             }
