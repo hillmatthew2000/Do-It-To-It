@@ -82,7 +82,7 @@ public class ApiBench {
                 try (Server server = Server.start()) {
                     System.out.printf(
                             Locale.ROOT,
-                            "web startup %d: %d ms to healthy, ready.time %s s, rss %s MB%n",
+                            "web startup %d: %d ms to first API answer, ready.time %s s, rss %s MB%n",
                             i + 1,
                             server.startupMillis,
                             metric("application.ready.time"),
@@ -95,7 +95,7 @@ public class ApiBench {
             return;
         }
         try (Server server = Server.start()) {
-            System.out.printf(Locale.ROOT, "startup: %d ms to healthy%n", server.startupMillis);
+            System.out.printf(Locale.ROOT, "startup: %d ms to first API answer%n", server.startupMillis);
             runWorkload(server);
         }
     }
@@ -320,7 +320,8 @@ public class ApiBench {
                     throw new IllegalStateException("The app exited during startup; see " + dataDir);
                 }
                 try {
-                    if (http.send(get("/actuator/health", false), HttpResponse.BodyHandlers.discarding())
+                    // An API call rather than the health check, which can answer before JPA is ready.
+                    if (http.send(get("/api/todos/stats", false), HttpResponse.BodyHandlers.discarding())
                                     .statusCode()
                             == 200) {
                         break;
@@ -380,7 +381,12 @@ public class ApiBench {
     }
 
     private static String metric(String name) throws IOException, InterruptedException {
-        String body = new String(send(get("/actuator/metrics/" + name, false), 200).body(), StandardCharsets.UTF_8);
+        HttpResponse<byte[]> response = http.send(get("/actuator/metrics/" + name, false), HttpResponse.BodyHandlers.ofByteArray());
+        for (int i = 0; i < 500 && response.statusCode() == 404; i++) {
+            Thread.sleep(20); // not recorded until the application is ready
+            response = http.send(get("/actuator/metrics/" + name, false), HttpResponse.BodyHandlers.ofByteArray());
+        }
+        String body = new String(response.body(), StandardCharsets.UTF_8);
         Matcher m = Pattern.compile("\"value\":([0-9.Ee+-]+)").matcher(body);
         return m.find() ? String.format(Locale.ROOT, "%.2f", Double.parseDouble(m.group(1))) : "?";
     }
