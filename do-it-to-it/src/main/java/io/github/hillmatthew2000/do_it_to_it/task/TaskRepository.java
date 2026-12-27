@@ -24,9 +24,21 @@ public interface TaskRepository extends JpaRepository<Task, Long>, TaskBulkInser
             """)
     List<Task> search(@Param("status") TaskStatus status, @Param("pattern") String descriptionPattern);
 
-    long countByStatus(TaskStatus status);
-
-    long countByDueDateBeforeAndStatusNot(LocalDate date, TaskStatus status);
+    /**
+     * Counts tasks by state in one pass over the table.
+     *
+     * @param today tasks that are not completed and were due before this date count as overdue
+     */
+    @Query("""
+            select new io.github.hillmatthew2000.do_it_to_it.task.TaskStats(
+                count(t),
+                coalesce(sum(case when t.status = PENDING then 1 else 0 end), 0L),
+                coalesce(sum(case when t.status = IN_PROGRESS then 1 else 0 end), 0L),
+                coalesce(sum(case when t.status = COMPLETED then 1 else 0 end), 0L),
+                coalesce(sum(case when t.dueDate < :today and t.status <> COMPLETED then 1 else 0 end), 0L))
+            from Task t
+            """)
+    TaskStats stats(@Param("today") LocalDate today);
 
     /**
      * Deletes every task with the given status in a single statement, without loading the tasks first.

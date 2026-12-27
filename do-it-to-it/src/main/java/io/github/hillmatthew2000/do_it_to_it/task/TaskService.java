@@ -110,12 +110,7 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public TaskStats stats() {
-        return new TaskStats(
-                repository.count(),
-                repository.countByStatus(TaskStatus.PENDING),
-                repository.countByStatus(TaskStatus.IN_PROGRESS),
-                repository.countByStatus(TaskStatus.COMPLETED),
-                repository.countByDueDateBeforeAndStatusNot(today(), TaskStatus.COMPLETED));
+        return repository.stats(today());
     }
 
     private Task getForChange(long id, ExpectedVersion expected) {

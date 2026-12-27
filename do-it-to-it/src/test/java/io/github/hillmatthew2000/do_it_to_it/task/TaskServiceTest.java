@@ -308,4 +308,22 @@ class TaskServiceTest {
 
         assertThat(service.stats()).isEqualTo(new TaskStats(4, 2, 1, 1, 1));
     }
+
+    @Test
+    void statsOfAnEmptyListAreAllZero() {
+        assertThat(service.stats()).isEqualTo(new TaskStats(0, 0, 0, 0, 0));
+    }
+
+    @Test
+    void statsCountOverdueAgainstTheCurrentDate() {
+        service.create(new TaskDetails("Due today", TaskStatus.PENDING, null, TODAY));
+        service.create(new TaskDetails("Due tomorrow", TaskStatus.IN_PROGRESS, null, TODAY.plusDays(1)));
+        assertThat(service.stats().overdue()).isZero();
+
+        clock.advance(Duration.ofDays(1));
+        assertThat(service.stats().overdue()).isEqualTo(1);
+
+        clock.advance(Duration.ofDays(1));
+        assertThat(service.stats()).isEqualTo(new TaskStats(2, 1, 1, 0, 2));
+    }
 }
